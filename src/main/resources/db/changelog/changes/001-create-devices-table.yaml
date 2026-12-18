@@ -1,0 +1,59 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-devices-table
+      author: device-service
+      comment: Device resource table
+      changes:
+        - createTable:
+            tableName: devices
+            columns:
+              - column:
+                  name: id
+                  type: uuid
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_devices
+                    nullable: false
+              - column:
+                  name: name
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: brand
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: state
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: creation_time
+                  type: timestamp with time zone
+                  defaultValueComputed: now()
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: bigint
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+      rollback:
+        - dropTable:
+            tableName: devices
+
+  - changeSet:
+      id: 002-devices-state-check
+      author: device-service
+      comment: Guard the state column at database level as well
+      changes:
+        - sql:
+            sql: >
+              ALTER TABLE devices ADD CONSTRAINT ck_devices_state
+              CHECK (state IN ('AVAILABLE', 'IN_USE', 'INACTIVE'))
+      rollback:
+        - sql:
+            sql: ALTER TABLE devices DROP CONSTRAINT ck_devices_state
