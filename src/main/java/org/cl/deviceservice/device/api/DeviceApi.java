@@ -15,6 +15,27 @@ import java.util.UUID;
 @Tag(name = "Devices", description = "Create and manage devices")
 interface DeviceApi {
 
+	@Operation(summary = "Fetch a single device")
+	@ApiResponse(responseCode = "200", description = "Device found")
+	@ApiResponse(responseCode = "400", description = "Invalid id (not a UUID)",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "404", description = "Device not found",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class),
+					examples = @ExampleObject(value = """
+							{
+							  "type": "about:blank",
+							  "title": "Device not found",
+							  "status": 404,
+							  "detail": "Device 3f1c2b8e-6a4d-4c1e-9f0a-1b2c3d4e5f60 not found"
+							}
+							""")))
+	@ApiResponse(responseCode = "500", description = "Unexpected error",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	DeviceResponse get(@Parameter(description = "Device id") UUID id);
+
 	@Operation(
 			summary = "Create a device",
 			description = "Creates a device. `state` is optional and defaults to `AVAILABLE`. "

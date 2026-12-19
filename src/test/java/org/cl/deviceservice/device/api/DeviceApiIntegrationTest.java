@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -181,5 +182,24 @@ class DeviceApiIntegrationTest {
 				.andExpect(status().isConflict());
 
 		assertThat(repository.findById(inUse.getId()).orElseThrow().getBrand()).isEqualTo("Google");
+	}
+
+	@Test
+	void getReturnsStoredDevice() throws Exception {
+		Device existing = repository.save(new Device("Galaxy S26", "Samsung", DeviceState.INACTIVE));
+
+		mockMvc.perform(get("/api/v1/devices/{id}", existing.getId()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(existing.getId().toString()))
+				.andExpect(jsonPath("$.name").value("Galaxy S26"))
+				.andExpect(jsonPath("$.brand").value("Samsung"))
+				.andExpect(jsonPath("$.state").value("INACTIVE"))
+				.andExpect(jsonPath("$.creationTime").isNotEmpty());
+	}
+
+	@Test
+	void getReturns404ForUnknownDevice() throws Exception {
+		mockMvc.perform(get("/api/v1/devices/{id}", UUID.randomUUID()))
+				.andExpect(status().isNotFound());
 	}
 }

@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -42,6 +43,37 @@ class DeviceControllerTest {
 
 	@MockitoBean
 	private DeviceService deviceService;
+
+	@Test
+	void getReturns200WithDevice() throws Exception {
+		when(deviceService.get(ID)).thenReturn(persisted("iPhone 17", "Apple", DeviceState.IN_USE));
+
+		mockMvc.perform(get("/api/v1/devices/{id}", ID))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(ID.toString()))
+				.andExpect(jsonPath("$.name").value("iPhone 17"))
+				.andExpect(jsonPath("$.brand").value("Apple"))
+				.andExpect(jsonPath("$.state").value("IN_USE"))
+				.andExpect(jsonPath("$.creationTime").value("2026-12-18T10:15:30Z"));
+	}
+
+	@Test
+	void getReturns404WhenDeviceDoesNotExist() throws Exception {
+		when(deviceService.get(ID)).thenThrow(new DeviceNotFoundException(ID));
+
+		mockMvc.perform(get("/api/v1/devices/{id}", ID))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.title").value("Device not found"))
+				.andExpect(jsonPath("$.detail").value("Device " + ID + " not found"));
+	}
+
+	@Test
+	void getRejectsInvalidId() throws Exception {
+		mockMvc.perform(get("/api/v1/devices/{id}", "not-a-uuid"))
+				.andExpect(status().isBadRequest());
+
+		verifyNoInteractions(deviceService);
+	}
 
 	@Test
 	void createReturns201WithBody() throws Exception {

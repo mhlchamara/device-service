@@ -21,6 +21,10 @@ public class DeviceService {
 
 	private final DeviceRepository repository;
 
+	public Device get(UUID id) {
+		return getById(id);
+	}
+
 	@Transactional
 	public Device create(String name, String brand, DeviceState state) {
 		Device device = repository.save(new Device(name, brand, state != null ? state : DEFAULT_STATE));

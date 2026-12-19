@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.cl.deviceservice.device.DeviceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,6 +26,12 @@ class DeviceController implements DeviceApi {
 	static final String MERGE_PATCH_JSON = "application/merge-patch+json";
 
 	private final DeviceService deviceService;
+
+	@Override
+	@GetMapping("/{id}")
+	public DeviceResponse get(@PathVariable UUID id) {
+		return DeviceResponse.from(deviceService.get(id));
+	}
 
 	@Override
 	@PostMapping

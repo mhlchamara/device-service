@@ -96,4 +96,23 @@ class DeviceServiceTest {
 				.isInstanceOf(DeviceInUseException.class);
 		assertThat(inUse.getName()).isEqualTo("iPhone 17");
 	}
+
+	@Test
+	void getReturnsExistingDevice() {
+		UUID id = UUID.randomUUID();
+		Device existing = new Device("iPhone 17", "Apple", DeviceState.AVAILABLE);
+		when(repository.findById(id)).thenReturn(Optional.of(existing));
+
+		assertThat(service.get(id)).isSameAs(existing);
+	}
+
+	@Test
+	void getThrowsWhenDeviceDoesNotExist() {
+		UUID id = UUID.randomUUID();
+		when(repository.findById(id)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.get(id))
+				.isInstanceOf(DeviceNotFoundException.class)
+				.hasMessageContaining(id.toString());
+	}
 }
