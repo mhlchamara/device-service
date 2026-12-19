@@ -75,4 +75,38 @@ interface DeviceApi {
 			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(implementation = ProblemDetail.class)))
 	DeviceResponse update(@Parameter(description = "Device id") UUID id, UpdateDeviceRequest request);
+
+	@Operation(
+			summary = "Partially update a device",
+			description = "JSON Merge Patch (RFC 7396) style update: only the fields present in the body are changed. "
+					+ "Accepts `application/json` and `application/merge-patch+json`. "
+					+ "Fields cannot be set to `null`: omit a field to keep its value. "
+					+ "Name and brand cannot change while the device is `IN_USE` (checked against the current state). "
+					+ "`creationTime` cannot be updated and is rejected if sent.")
+	@ApiResponse(responseCode = "200", description = "Device updated")
+	@ApiResponse(responseCode = "400", description = "Invalid request (null, blank or too long value, unknown state, creationTime sent, invalid id or malformed JSON)",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class),
+					examples = @ExampleObject(value = """
+							{
+							  "type": "about:blank",
+							  "title": "Validation failed",
+							  "status": 400,
+							  "detail": "One or more fields are invalid",
+							  "errors": { "name": "must not be blank" }
+							}
+							""")))
+	@ApiResponse(responseCode = "404", description = "Device not found",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "409", description = "Name or brand change while the device is IN_USE, or concurrent modification",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "415", description = "Unsupported content type",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "500", description = "Unexpected error",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	DeviceResponse patch(@Parameter(description = "Device id") UUID id, PatchDeviceRequest request);
 }

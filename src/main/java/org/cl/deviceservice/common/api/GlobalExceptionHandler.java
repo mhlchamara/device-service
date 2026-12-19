@@ -6,12 +6,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.databind.exc.InvalidNullException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -38,6 +40,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		problem.setDetail("One or more fields are invalid");
 		problem.setProperty("errors", errors);
 		return handleExceptionInternal(ex, problem, headers, status, request);
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleHttpMessageNotReadable(
+			HttpMessageNotReadableException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+
+		if (ex.getMostSpecificCause() instanceof InvalidNullException nullException && !nullException.getPath().isEmpty()) {
+			String field = nullException.getPath().getLast().getPropertyName();
+			log.debug("Rejected explicit null for field '{}'", field);
+
+			ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "One or more fields are invalid");
+			problem.setTitle("Validation failed");
+			problem.setProperty("errors", Map.of(field, "must not be null"));
+			return handleExceptionInternal(ex, problem, headers, status, request);
+		}
+		return super.handleHttpMessageNotReadable(ex, headers, status, request);
 	}
 
 	@ExceptionHandler(Exception.class)

@@ -61,6 +61,79 @@ paths:
       tags:
       - Devices
   /api/v1/devices/{id}:
+    patch:
+      description: "JSON Merge Patch (RFC 7396) style update: only the fields present\
+        \ in the body are changed. Accepts `application/json` and `application/merge-patch+json`.\
+        \ Fields cannot be set to `null`: omit a field to keep its value. Name and\
+        \ brand cannot change while the device is `IN_USE` (checked against the current\
+        \ state). `creationTime` cannot be updated and is rejected if sent."
+      operationId: patch
+      parameters:
+      - description: Device id
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchDeviceRequest"
+          application/merge-patch+json:
+            schema:
+              $ref: "#/components/schemas/PatchDeviceRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Device"
+          description: Device updated
+        "400":
+          content:
+            application/problem+json:
+              example:
+                type: about:blank
+                title: Validation failed
+                status: 400
+                detail: One or more fields are invalid
+                errors:
+                  name: must not be blank
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Invalid request (null, blank or too long value, unknown state,\
+            \ creationTime sent, invalid id or malformed JSON)"
+        "404":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Device not found
+        "409":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "Name or brand change while the device is IN_USE, or concurrent\
+            \ modification"
+        "415":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Unsupported content type
+        "500":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: Unexpected error
+      summary: Partially update a device
+      tags:
+      - Devices
     put:
       description: "Replaces the device's name, brand and state; all three are required.\
         \ Name and brand cannot change while the device is `IN_USE` (checked against\
@@ -188,6 +261,33 @@ components:
           - IN_USE
           - INACTIVE
           example: AVAILABLE
+    PatchDeviceRequest:
+      type: object
+      description: "Partial update: only the fields present are changed, omitted fields\
+        \ keep their value"
+      properties:
+        brand:
+          type: string
+          description: New brand; cannot change while the device is IN_USE
+          example: Apple
+          maxLength: 100
+          minLength: 0
+          pattern: .*\S.*
+        name:
+          type: string
+          description: New name; cannot change while the device is IN_USE
+          example: iPhone 17 Pro
+          maxLength: 100
+          minLength: 0
+          pattern: .*\S.*
+        state:
+          type: string
+          description: New state
+          enum:
+          - AVAILABLE
+          - IN_USE
+          - INACTIVE
+          example: INACTIVE
     ProblemDetail:
       type: object
       properties:

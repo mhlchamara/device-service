@@ -21,8 +21,10 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -220,6 +222,135 @@ class DeviceControllerTest {
 				""")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.title").value("Concurrent modification"));
+	}
+
+	@Test
+	void patchPassesOnlyProvidedFieldsToService() throws Exception {
+		when(deviceService.update(ID, null, null, DeviceState.INACTIVE))
+				.thenReturn(persisted("iPhone 17", "Apple", DeviceState.INACTIVE));
+
+		patchDevice(MediaType.APPLICATION_JSON, """
+				{"state": "INACTIVE"}
+				""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("iPhone 17"))
+				.andExpect(jsonPath("$.state").value("INACTIVE"));
+	}
+
+	@Test
+	void patchAcceptsMergePatchContentType() throws Exception {
+		when(deviceService.update(ID, "iPhone 17 Pro", null, null))
+				.thenReturn(persisted("iPhone 17 Pro", "Apple", DeviceState.AVAILABLE));
+
+		patchDevice(MediaType.valueOf("application/merge-patch+json"), """
+				{"name": "iPhone 17 Pro"}
+				""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("iPhone 17 Pro"));
+	}
+
+	@Test
+	void patchWithEmptyBodyLeavesDeviceUnchanged() throws Exception {
+		when(deviceService.update(ID, null, null, null))
+				.thenReturn(persisted("iPhone 17", "Apple", DeviceState.AVAILABLE));
+
+		patchDevice(MediaType.APPLICATION_JSON, "{}")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("iPhone 17"));
+	}
+
+	@Test
+	void patchRejectsBlankValues() throws Exception {
+		patchDevice(MediaType.APPLICATION_JSON, """
+				{"name": "  ", "brand": ""}
+				""")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.name").value("must not be blank"))
+				.andExpect(jsonPath("$.errors.brand").value("must not be blank"));
+
+		verifyNoInteractions(deviceService);
+	}
+
+	@Test
+	void patchRejectsExplicitNull() throws Exception {
+		patchDevice(MediaType.APPLICATION_JSON, """
+				{"name": null}
+				""")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.title").value("Validation failed"))
+				.andExpect(jsonPath("$.errors.name").value("must not be null"));
+
+		verifyNoInteractions(deviceService);
+	}
+
+	@Test
+	void patchRejectsExplicitNullState() throws Exception {
+		patchDevice(MediaType.APPLICATION_JSON, """
+				{"state": null}
+				""")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.state").value("must not be null"));
+
+		verifyNoInteractions(deviceService);
+	}
+
+	@Test
+	void patchRejectsTooLongBrand() throws Exception {
+		patchDevice(MediaType.APPLICATION_JSON, """
+				{"brand": "%s"}
+				""".formatted("x".repeat(Device.BRAND_MAX_LENGTH + 1)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.brand").exists());
+
+		verifyNoInteractions(deviceService);
+	}
+
+	@Test
+	void patchRejectsCreationTime() throws Exception {
+		patchDevice(MediaType.APPLICATION_JSON, """
+				{"creationTime": "2020-01-01T00:00:00Z"}
+				""")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.creationTime").value("cannot be updated"));
+
+		verifyNoInteractions(deviceService);
+	}
+
+	@Test
+	void patchRejectsUnsupportedContentType() throws Exception {
+		patchDevice(MediaType.TEXT_PLAIN, "state=INACTIVE")
+				.andExpect(status().isUnsupportedMediaType());
+
+		verifyNoInteractions(deviceService);
+	}
+
+	@Test
+	void patchReturns404WhenDeviceDoesNotExist() throws Exception {
+		when(deviceService.update(any(), isNull(), isNull(), any()))
+				.thenThrow(new DeviceNotFoundException(ID));
+
+		patchDevice(MediaType.APPLICATION_JSON, """
+				{"state": "INACTIVE"}
+				""")
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void patchReturns409WhenRenamingDeviceInUse() throws Exception {
+		when(deviceService.update(any(), anyString(), isNull(), isNull()))
+				.thenThrow(new DeviceInUseException(ID, "changing name or brand"));
+
+		patchDevice(MediaType.APPLICATION_JSON, """
+				{"name": "Renamed"}
+				""")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.title").value("Device is in use"));
+	}
+
+	private ResultActions patchDevice(MediaType contentType, String json) throws Exception {
+		return mockMvc.perform(patch("/api/v1/devices/{id}", ID)
+				.contentType(contentType)
+				.content(json));
 	}
 
 	private ResultActions putDevice(String id, String json) throws Exception {

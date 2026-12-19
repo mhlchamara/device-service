@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -132,5 +133,53 @@ class DeviceApiIntegrationTest {
 								{"name": "iPhone 17", "brand": "Apple", "state": "AVAILABLE"}
 								"""))
 				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void patchChangesOnlyProvidedFields() throws Exception {
+		Device existing = repository.save(new Device("iPhone 17", "Apple", DeviceState.AVAILABLE));
+
+		mockMvc.perform(patch("/api/v1/devices/{id}", existing.getId())
+						.contentType("application/merge-patch+json")
+						.content("""
+								{"name": "iPhone 17 Pro"}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("iPhone 17 Pro"))
+				.andExpect(jsonPath("$.brand").value("Apple"))
+				.andExpect(jsonPath("$.state").value("AVAILABLE"));
+
+		Device stored = repository.findById(existing.getId()).orElseThrow();
+		assertThat(stored.getName()).isEqualTo("iPhone 17 Pro");
+		assertThat(stored.getBrand()).isEqualTo("Apple");
+		assertThat(stored.getState()).isEqualTo(DeviceState.AVAILABLE);
+		assertThat(stored.getCreationTime()).isEqualTo(existing.getCreationTime());
+	}
+
+	@Test
+	void patchCanReleaseDeviceInUse() throws Exception {
+		Device inUse = repository.save(new Device("Pixel 10", "Google", DeviceState.IN_USE));
+
+		mockMvc.perform(patch("/api/v1/devices/{id}", inUse.getId())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"state": "AVAILABLE"}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.state").value("AVAILABLE"));
+	}
+
+	@Test
+	void patchRejectsRenameOfDeviceInUse() throws Exception {
+		Device inUse = repository.save(new Device("Pixel 10", "Google", DeviceState.IN_USE));
+
+		mockMvc.perform(patch("/api/v1/devices/{id}", inUse.getId())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"brand": "Alphabet"}
+								"""))
+				.andExpect(status().isConflict());
+
+		assertThat(repository.findById(inUse.getId()).orElseThrow().getBrand()).isEqualTo("Google");
 	}
 }
