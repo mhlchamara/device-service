@@ -1,5 +1,7 @@
-package org.cl.deviceservice.device;
+package org.cl.deviceservice.device.domain;
 
+import org.cl.deviceservice.device.exception.DeviceInUseException;
+import org.cl.deviceservice.device.exception.InvalidDeviceException;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -9,8 +11,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class DeviceTest {
@@ -32,19 +32,22 @@ class DeviceTest {
 		@NullAndEmptySource
 		@ValueSource(strings = "   ")
 		void rejectsBlankName(String name) {
-			assertThatIllegalArgumentException().isThrownBy(() -> new Device(name, "Apple", DeviceState.AVAILABLE));
+			assertThatThrownBy(() -> new Device(name, "Apple", DeviceState.AVAILABLE))
+					.isInstanceOf(InvalidDeviceException.class);
 		}
 
 		@ParameterizedTest
 		@NullAndEmptySource
 		@ValueSource(strings = "   ")
 		void rejectsBlankBrand(String brand) {
-			assertThatIllegalArgumentException().isThrownBy(() -> new Device("iPhone", brand, DeviceState.AVAILABLE));
+			assertThatThrownBy(() -> new Device("iPhone", brand, DeviceState.AVAILABLE))
+					.isInstanceOf(InvalidDeviceException.class);
 		}
 
 		@Test
 		void rejectsNullState() {
-			assertThatNullPointerException().isThrownBy(() -> new Device("iPhone", "Apple", null));
+			assertThatThrownBy(() -> new Device("iPhone", "Apple", null))
+					.isInstanceOf(InvalidDeviceException.class);
 		}
 
 		@Test
@@ -126,7 +129,7 @@ class DeviceTest {
 		void rejectsBlankNewName() {
 			Device device = new Device("Pixel 9", "Google", DeviceState.AVAILABLE);
 
-			assertThatIllegalArgumentException().isThrownBy(() -> device.update(" ", null, null));
+			assertThatThrownBy(() -> device.update(" ", null, null)).isInstanceOf(InvalidDeviceException.class);
 		}
 	}
 

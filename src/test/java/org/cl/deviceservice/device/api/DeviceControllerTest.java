@@ -1,12 +1,16 @@
 package org.cl.deviceservice.device.api;
 
-import org.cl.deviceservice.device.Device;
 import org.cl.deviceservice.device.DeviceService;
-import org.cl.deviceservice.device.DeviceState;
+import org.cl.deviceservice.device.domain.Device;
+import org.cl.deviceservice.device.domain.DeviceState;
+import org.cl.deviceservice.device.exception.DeviceInUseException;
+import org.cl.deviceservice.device.exception.DeviceNotFoundException;
+import org.cl.deviceservice.device.exception.InvalidDeviceException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -20,6 +24,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -111,7 +116,7 @@ class DeviceControllerTest {
 	@Test
 	void createMapsDomainValidationErrorTo400() throws Exception {
 		when(deviceService.create(anyString(), anyString(), any()))
-				.thenThrow(new IllegalArgumentException("name must not be blank"));
+				.thenThrow(new InvalidDeviceException("name must not be blank"));
 
 		postDevice("""
 				{"name": "iPhone 17", "brand": "Apple"}
@@ -131,6 +136,96 @@ class DeviceControllerTest {
 				.andExpect(status().isInternalServerError())
 				.andExpect(jsonPath("$.title").value("Internal server error"))
 				.andExpect(jsonPath("$.detail").value("An unexpected error occurred"));
+	}
+
+	@Test
+	void updateReturns200WithUpdatedDevice() throws Exception {
+		when(deviceService.update(ID, "iPhone 17 Pro", "Apple", DeviceState.IN_USE))
+				.thenReturn(persisted("iPhone 17 Pro", "Apple", DeviceState.IN_USE));
+
+		putDevice(ID.toString(), """
+				{"name": "iPhone 17 Pro", "brand": "Apple", "state": "IN_USE"}
+				""")
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(ID.toString()))
+				.andExpect(jsonPath("$.name").value("iPhone 17 Pro"))
+				.andExpect(jsonPath("$.state").value("IN_USE"))
+				.andExpect(jsonPath("$.creationTime").value("2026-12-18T10:15:30Z"));
+	}
+
+	@Test
+	void updateRequiresAllFields() throws Exception {
+		putDevice(ID.toString(), """
+				{"name": "iPhone 17 Pro"}
+				""")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.brand").exists())
+				.andExpect(jsonPath("$.errors.state").exists());
+
+		verifyNoInteractions(deviceService);
+	}
+
+	@Test
+	void updateRejectsCreationTime() throws Exception {
+		putDevice(ID.toString(), """
+				{"name": "iPhone 17", "brand": "Apple", "state": "AVAILABLE", "creationTime": "2020-01-01T00:00:00Z"}
+				""")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.creationTime").value("cannot be updated"));
+
+		verifyNoInteractions(deviceService);
+	}
+
+	@Test
+	void updateRejectsInvalidId() throws Exception {
+		putDevice("not-a-uuid", """
+				{"name": "iPhone 17", "brand": "Apple", "state": "AVAILABLE"}
+				""")
+				.andExpect(status().isBadRequest());
+
+		verifyNoInteractions(deviceService);
+	}
+
+	@Test
+	void updateReturns404WhenDeviceDoesNotExist() throws Exception {
+		when(deviceService.update(any(), anyString(), anyString(), any()))
+				.thenThrow(new DeviceNotFoundException(ID));
+
+		putDevice(ID.toString(), """
+				{"name": "iPhone 17", "brand": "Apple", "state": "AVAILABLE"}
+				""")
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.title").value("Device not found"));
+	}
+
+	@Test
+	void updateReturns409WhenDeviceIsInUse() throws Exception {
+		when(deviceService.update(any(), anyString(), anyString(), any()))
+				.thenThrow(new DeviceInUseException(ID, "changing name or brand"));
+
+		putDevice(ID.toString(), """
+				{"name": "Renamed", "brand": "Apple", "state": "IN_USE"}
+				""")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.title").value("Device is in use"));
+	}
+
+	@Test
+	void updateReturns409OnConcurrentModification() throws Exception {
+		when(deviceService.update(any(), anyString(), anyString(), any()))
+				.thenThrow(new ObjectOptimisticLockingFailureException(Device.class, ID));
+
+		putDevice(ID.toString(), """
+				{"name": "iPhone 17", "brand": "Apple", "state": "AVAILABLE"}
+				""")
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.title").value("Concurrent modification"));
+	}
+
+	private ResultActions putDevice(String id, String json) throws Exception {
+		return mockMvc.perform(put("/api/v1/devices/{id}", id)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(json));
 	}
 
 	private ResultActions postDevice(String json) throws Exception {

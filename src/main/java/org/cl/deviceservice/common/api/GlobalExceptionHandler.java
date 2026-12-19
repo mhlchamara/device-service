@@ -40,14 +40,6 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		return handleExceptionInternal(ex, problem, headers, status, request);
 	}
 
-	@ExceptionHandler(IllegalArgumentException.class)
-	ProblemDetail handleIllegalArgument(IllegalArgumentException ex) {
-		log.debug("Rejected invalid request: {}", ex.getMessage());
-		ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
-		problem.setTitle("Invalid request");
-		return problem;
-	}
-
 	@ExceptionHandler(Exception.class)
 	ProblemDetail handleUnexpected(Exception ex) {
 		log.error("Unexpected error while processing request", ex);

@@ -1,8 +1,8 @@
 package org.cl.deviceservice.device.api;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.cl.deviceservice.device.Device;
-import org.cl.deviceservice.device.DeviceState;
+import org.cl.deviceservice.device.domain.Device;
+import org.cl.deviceservice.device.domain.DeviceState;
 
 import java.time.Instant;
 import java.util.UUID;

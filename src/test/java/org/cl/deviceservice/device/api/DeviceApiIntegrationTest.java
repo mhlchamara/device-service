@@ -2,9 +2,9 @@ package org.cl.deviceservice.device.api;
 
 import com.jayway.jsonpath.JsonPath;
 import org.cl.deviceservice.TestcontainersConfiguration;
-import org.cl.deviceservice.device.Device;
-import org.cl.deviceservice.device.DeviceRepository;
-import org.cl.deviceservice.device.DeviceState;
+import org.cl.deviceservice.device.domain.Device;
+import org.cl.deviceservice.device.domain.DeviceRepository;
+import org.cl.deviceservice.device.domain.DeviceState;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +19,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -69,5 +70,67 @@ class DeviceApiIntegrationTest {
 				.andExpect(status().isBadRequest());
 
 		assertThat(repository.count()).isZero();
+	}
+
+	@Test
+	void updateReplacesFieldsAndKeepsCreationTime() throws Exception {
+		Device existing = repository.save(new Device("iPhone 17", "Apple", DeviceState.AVAILABLE));
+
+		mockMvc.perform(put("/api/v1/devices/{id}", existing.getId())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name": "iPhone 17 Pro", "brand": "Apple Inc.", "state": "IN_USE"}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.name").value("iPhone 17 Pro"))
+				.andExpect(jsonPath("$.state").value("IN_USE"));
+
+		Device stored = repository.findById(existing.getId()).orElseThrow();
+		assertThat(stored.getName()).isEqualTo("iPhone 17 Pro");
+		assertThat(stored.getBrand()).isEqualTo("Apple Inc.");
+		assertThat(stored.getState()).isEqualTo(DeviceState.IN_USE);
+		assertThat(stored.getCreationTime()).isEqualTo(existing.getCreationTime());
+		assertThat(stored.getVersion()).isEqualTo(existing.getVersion() + 1);
+	}
+
+	@Test
+	void updateRejectsRenameOfDeviceInUse() throws Exception {
+		Device inUse = repository.save(new Device("Pixel 10", "Google", DeviceState.IN_USE));
+
+		mockMvc.perform(put("/api/v1/devices/{id}", inUse.getId())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name": "Pixel 10 Pro", "brand": "Google", "state": "AVAILABLE"}
+								"""))
+				.andExpect(status().isConflict());
+
+		Device stored = repository.findById(inUse.getId()).orElseThrow();
+		assertThat(stored.getName()).isEqualTo("Pixel 10");
+		assertThat(stored.getState()).isEqualTo(DeviceState.IN_USE);
+	}
+
+	@Test
+	void updateAllowsStateChangeOfDeviceInUse() throws Exception {
+		Device inUse = repository.save(new Device("Pixel 10", "Google", DeviceState.IN_USE));
+
+		mockMvc.perform(put("/api/v1/devices/{id}", inUse.getId())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name": "Pixel 10", "brand": "Google", "state": "AVAILABLE"}
+								"""))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.state").value("AVAILABLE"));
+
+		assertThat(repository.findById(inUse.getId()).orElseThrow().getState()).isEqualTo(DeviceState.AVAILABLE);
+	}
+
+	@Test
+	void updateReturns404ForUnknownDevice() throws Exception {
+		mockMvc.perform(put("/api/v1/devices/{id}", UUID.randomUUID())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"name": "iPhone 17", "brand": "Apple", "state": "AVAILABLE"}
+								"""))
+				.andExpect(status().isNotFound());
 	}
 }

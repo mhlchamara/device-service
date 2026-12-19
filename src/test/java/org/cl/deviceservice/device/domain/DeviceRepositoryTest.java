@@ -1,4 +1,4 @@
-package org.cl.deviceservice.device;
+package org.cl.deviceservice.device.domain;
 
 import jakarta.persistence.EntityManager;
 import org.cl.deviceservice.TestcontainersConfiguration;

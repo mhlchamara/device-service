@@ -1,4 +1,4 @@
-package org.cl.deviceservice.device;
+package org.cl.deviceservice.device.domain;
 
 public enum DeviceState {
 	AVAILABLE,

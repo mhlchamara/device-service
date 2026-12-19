@@ -2,8 +2,14 @@ package org.cl.deviceservice.device;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.cl.deviceservice.device.domain.Device;
+import org.cl.deviceservice.device.domain.DeviceRepository;
+import org.cl.deviceservice.device.domain.DeviceState;
+import org.cl.deviceservice.device.exception.DeviceNotFoundException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -20,5 +26,17 @@ public class DeviceService {
 		Device device = repository.save(new Device(name, brand, state != null ? state : DEFAULT_STATE));
 		log.info("Created device id={} brand='{}' state={}", device.getId(), device.getBrand(), device.getState());
 		return device;
+	}
+
+	@Transactional
+	public Device update(UUID id, String name, String brand, DeviceState state) {
+		Device device = getById(id);
+		device.update(name, brand, state);
+		log.info("Updated device id={} state={}", device.getId(), device.getState());
+		return device;
+	}
+
+	private Device getById(UUID id) {
+		return repository.findById(id).orElseThrow(() -> new DeviceNotFoundException(id));
 	}
 }

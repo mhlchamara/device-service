@@ -1,4 +1,4 @@
-package org.cl.deviceservice.device;
+package org.cl.deviceservice.device.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,10 +14,11 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.ToString;
+import org.cl.deviceservice.device.exception.DeviceInUseException;
+import org.cl.deviceservice.device.exception.InvalidDeviceException;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -54,7 +55,7 @@ public class Device {
 	public Device(String name, String brand, DeviceState state) {
 		this.name = requireText(name, "name");
 		this.brand = requireText(brand, "brand");
-		this.state = Objects.requireNonNull(state, "state must not be null");
+		this.state = requireState(state);
 	}
 
 	@PrePersist
@@ -94,7 +95,14 @@ public class Device {
 
 	private static String requireText(String value, String field) {
 		if (value == null || value.isBlank()) {
-			throw new IllegalArgumentException(field + " must not be blank");
+			throw new InvalidDeviceException(field + " must not be blank");
+		}
+		return value;
+	}
+
+	private static DeviceState requireState(DeviceState value) {
+		if (value == null) {
+			throw new InvalidDeviceException("state must not be null");
 		}
 		return value;
 	}

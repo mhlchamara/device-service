@@ -1,5 +1,11 @@
 package org.cl.deviceservice.device;
 
+import org.cl.deviceservice.device.domain.Device;
+import org.cl.deviceservice.device.domain.DeviceRepository;
+import org.cl.deviceservice.device.domain.DeviceState;
+import org.cl.deviceservice.device.exception.DeviceInUseException;
+import org.cl.deviceservice.device.exception.DeviceNotFoundException;
+import org.cl.deviceservice.device.exception.InvalidDeviceException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -7,8 +13,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Optional;
+import java.util.UUID;
+
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -48,8 +57,43 @@ class DeviceServiceTest {
 
 	@Test
 	void createRejectsInvalidDeviceWithoutSaving() {
-		assertThatIllegalArgumentException().isThrownBy(() -> service.create(" ", "Apple", null));
+		assertThatThrownBy(() -> service.create(" ", "Apple", null)).isInstanceOf(InvalidDeviceException.class);
 
 		verify(repository, never()).save(any());
+	}
+
+	@Test
+	void updateAppliesChangesToExistingDevice() {
+		UUID id = UUID.randomUUID();
+		Device existing = new Device("iPhone 17", "Apple", DeviceState.AVAILABLE);
+		when(repository.findById(id)).thenReturn(Optional.of(existing));
+
+		Device updated = service.update(id, "iPhone 17 Pro", "Apple Inc.", DeviceState.IN_USE);
+
+		assertThat(updated).isSameAs(existing);
+		assertThat(updated.getName()).isEqualTo("iPhone 17 Pro");
+		assertThat(updated.getBrand()).isEqualTo("Apple Inc.");
+		assertThat(updated.getState()).isEqualTo(DeviceState.IN_USE);
+	}
+
+	@Test
+	void updateThrowsWhenDeviceDoesNotExist() {
+		UUID id = UUID.randomUUID();
+		when(repository.findById(id)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.update(id, "iPhone", "Apple", DeviceState.AVAILABLE))
+				.isInstanceOf(DeviceNotFoundException.class)
+				.hasMessageContaining(id.toString());
+	}
+
+	@Test
+	void updatePropagatesInUseRuleViolation() {
+		UUID id = UUID.randomUUID();
+		Device inUse = new Device("iPhone 17", "Apple", DeviceState.IN_USE);
+		when(repository.findById(id)).thenReturn(Optional.of(inUse));
+
+		assertThatThrownBy(() -> service.update(id, "Renamed", "Apple", DeviceState.IN_USE))
+				.isInstanceOf(DeviceInUseException.class);
+		assertThat(inUse.getName()).isEqualTo("iPhone 17");
 	}
 }

@@ -71,7 +71,7 @@ Docker must be running: repository and integration tests use a real PostgreSQL v
 
 - `DeviceTest` – domain rules (unit)
 - `DeviceServiceTest` – service logic with a mocked repository (unit)
-- `DeviceControllerTest` – web layer: request validation, status codes, error format (`@WebMvcTest`)
+- `DeviceControllerTest` – web layer: request validation, status codes, error mapping (`@WebMvcTest`)
 - `DeviceRepositoryTest` – JPA mapping, Liquibase schema and queries against PostgreSQL (`@DataJpaTest`)
 - `DeviceApiIntegrationTest` – full stack from HTTP request to database
 - `OpenApiDocumentationTest` – the OpenAPI spec and Swagger UI are served; exports the spec to `docs/openapi.yaml`
@@ -97,20 +97,25 @@ Endpoint descriptions, request/response schemas, examples and error responses ar
 
 ```
 org.cl.deviceservice
-├── device          Device entity, state, repository, service, domain exceptions
-│   └── api         REST controller, OpenAPI contract (DeviceApi), request/response DTOs
+├── device          DeviceService (use cases)
+│   ├── domain      Device entity (domain rules + JPA mapping), DeviceState, DeviceRepository
+│   ├── exception   Domain exceptions (not found, in use, invalid)
+│   └── api         REST controller, OpenAPI contract (DeviceApi), DTOs, device error mapping
 └── common
     ├── api         Global exception handler (Problem Details)
     └── config      OpenAPI metadata
 ```
 
-The code is organised by feature (`device`), with the HTTP layer in its own `api` sub-package.
+The code is organised by feature (`device`) and, within it, by role. The `Device` JPA entity is also
+the domain model: the domain rules live in it, so they hold for every use case. If the domain grows,
+it could be split into a pure domain model plus a separate JPA entity and mapper.
 
 ## Known limitations and future improvements
 
-- **"Created device" log line is written before commit.** `DeviceService.create` uses `save`, so the
-  INSERT runs when the transaction commits, after the log line. If the commit fails, the log shows the
-  device as created, immediately followed by an ERROR from the global exception handler.
+- **"Created/Updated device" log lines are written before commit.** `DeviceService` relies on `save`
+  and dirty checking, so the SQL runs when the transaction commits, after the log line. If the commit
+  fails, the log shows the change as done, immediately followed by an ERROR from the global exception
+  handler (or a `409` for a concurrent modification).
   `saveAndFlush` would narrow this gap and an after-commit hook (`@TransactionalEventListener`) would
   close it, but logs and the database are separate systems and can never be kept perfectly in sync.
   Anything that must be reliable (audit trail, events for other services) should be written in the
@@ -121,7 +126,11 @@ The code is organised by feature (`device`), with the HTTP layer in its own `api
 - **Entity equality.** `Device` uses Java's default `equals`/`hashCode`, which is correct within a
   persistence context. If devices get relationships or are kept in `Set`s across transactions, add an
   id-based `equals`/`hashCode` by hand (not Lombok's `@EqualsAndHashCode`/`@Data`).
-- **Domain validation errors.** `IllegalArgumentException` from the entity is mapped to `400`. A
-  dedicated domain exception would avoid turning unrelated `IllegalArgumentException`s into `400`.
+- **Optimistic locking is not exposed to clients.** Concurrent updates are detected via the entity's
+  `@Version` and returned as `409`, but clients cannot send the version they last read. Exposing it as
+  an `ETag` and requiring `If-Match` on `PUT`/`PATCH` (returning `412` on mismatch) would prevent lost
+  updates between a client's read and its write.
+- **Unknown request fields are ignored.** Only `creationTime` is explicitly rejected on update; other
+  unknown fields (e.g. `id`) are silently ignored.
 - **Observability.** Add a request/correlation id to every log line and enable structured (JSON) logs
   (`logging.structured.format.console`) for production.

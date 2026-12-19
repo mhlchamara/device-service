@@ -1,4 +1,4 @@
-package org.cl.deviceservice.device;
+package org.cl.deviceservice.device.exception;
 
 import java.util.UUID;
 

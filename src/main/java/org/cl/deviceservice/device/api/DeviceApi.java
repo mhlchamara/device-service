@@ -1,6 +1,7 @@
 package org.cl.deviceservice.device.api;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -8,6 +9,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+
+import java.util.UUID;
 
 @Tag(name = "Devices", description = "Create and manage devices")
 interface DeviceApi {
@@ -34,4 +37,42 @@ interface DeviceApi {
 			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(implementation = ProblemDetail.class)))
 	DeviceResponse create(CreateDeviceRequest request);
+
+	@Operation(
+			summary = "Fully update a device",
+			description = "Replaces the device's name, brand and state; all three are required. "
+					+ "Name and brand cannot change while the device is `IN_USE` (checked against the current state, "
+					+ "so a device cannot be released and renamed in the same request). "
+					+ "`creationTime` cannot be updated and is rejected if sent.")
+	@ApiResponse(responseCode = "200", description = "Device updated")
+	@ApiResponse(responseCode = "400", description = "Invalid request (validation error, creationTime sent, invalid id or malformed JSON)",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class),
+					examples = @ExampleObject(value = """
+							{
+							  "type": "about:blank",
+							  "title": "Validation failed",
+							  "status": 400,
+							  "detail": "One or more fields are invalid",
+							  "errors": { "creationTime": "cannot be updated" }
+							}
+							""")))
+	@ApiResponse(responseCode = "404", description = "Device not found",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "409", description = "Name or brand change while the device is IN_USE",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class),
+					examples = @ExampleObject(value = """
+							{
+							  "type": "about:blank",
+							  "title": "Device is in use",
+							  "status": 409,
+							  "detail": "Device 3f1c2b8e-6a4d-4c1e-9f0a-1b2c3d4e5f60 is in use; changing name or brand is not allowed"
+							}
+							""")))
+	@ApiResponse(responseCode = "500", description = "Unexpected error",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	DeviceResponse update(@Parameter(description = "Device id") UUID id, UpdateDeviceRequest request);
 }

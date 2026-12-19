@@ -1,4 +1,4 @@
-package org.cl.deviceservice.device;
+package org.cl.deviceservice.device.domain;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
