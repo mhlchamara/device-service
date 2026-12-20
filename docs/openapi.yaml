@@ -20,67 +20,78 @@ tags:
 paths:
   /api/v1/devices:
     get:
-      tags:
-        - Devices
-      summary: Fetch all devices
       description: "Returns devices one page at a time. `page` is zero-based; `size`\
         \ defaults to 20 and is capped at 100. Results are sorted newest first (`creationTime,desc`)\
         \ unless `sort` is given, e.g. `sort=name,asc`. Sortable fields: `name`, `brand`,\
-        \ `state`, `creationTime`."
+        \ `state`, `creationTime`. Use `brand` to return only devices of that brand\
+        \ (exact match, case-insensitive)."
       operationId: list
       parameters:
-        - name: page
-          in: query
-          description: Zero-based page index (0..N)
-          required: false
-          schema:
-            type: integer
-            default: 0
-            minimum: 0
-        - name: size
-          in: query
-          description: The size of the page to be returned
-          required: false
-          schema:
-            type: integer
-            default: 20
-            minimum: 1
-        - name: sort
-          in: query
-          description: "Sorting criteria in the format: property,(asc|desc). Default\
-            \ sort order is ascending. Multiple sort criteria are supported."
-          required: false
-          schema:
-            type: array
-            items:
-              type: string
+      - description: "Filter by brand (exact match, case-insensitive)"
+        example: Apple
+        in: query
+        name: brand
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+          pattern: .*\S.*
+      - description: Zero-based page index (0..N)
+        in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - description: The size of the page to be returned
+        in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          default: 20
+          minimum: 1
+      - description: "Sorting criteria in the format: property,(asc|desc). Default\
+          \ sort order is ascending. Multiple sort criteria are supported."
+        in: query
+        name: sort
+        required: false
+        schema:
+          type: array
+          default:
+          - "creationTime,DESC"
+          items:
+            type: string
       responses:
         "200":
-          description: A page of devices
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/PageResponseDeviceResponse"
+                $ref: "#/components/schemas/PageResponseDevice"
+          description: A page of devices
         "400":
-          description: Unsupported sort field
           content:
             application/problem+json:
+              example:
+                type: about:blank
+                title: Bad Request
+                status: 400
+                detail: "Cannot sort by 'version'; allowed fields: name, brand, state,\
+                  \ creationTime"
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-              examples:
-                default:
-                  value:
-                    type: about:blank
-                    title: Bad Request
-                    status: 400
-                    detail: "Cannot sort by 'version'; allowed fields: name, brand, state,\
-                      \ creationTime"
+          description: "Unsupported sort field, or blank/too long brand"
         "500":
-          description: Unexpected error
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+          description: Unexpected error
+      summary: Fetch all devices
+      tags:
+      - Devices
     post:
       description: Creates a device. `state` is optional and defaults to `AVAILABLE`.
         The id and creation time are assigned by the server and returned in the body;
@@ -366,7 +377,7 @@ components:
           - IN_USE
           - INACTIVE
           example: AVAILABLE
-    PageResponseDeviceResponse:
+    PageResponseDevice:
       type: object
       description: A page of results
       properties:

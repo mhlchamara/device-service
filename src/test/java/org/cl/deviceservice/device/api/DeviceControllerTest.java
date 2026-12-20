@@ -31,6 +31,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -60,7 +61,7 @@ class DeviceControllerTest {
 
 	@Test
 	void listReturnsPageOfDevices() throws Exception {
-		when(deviceService.list(any(Pageable.class))).thenReturn(new PageImpl<>(
+		when(deviceService.list(any(), any(Pageable.class))).thenReturn(new PageImpl<>(
 				List.of(persisted("iPhone 17", "Apple", DeviceState.AVAILABLE)), PageRequest.of(0, 20), 1));
 
 		mockMvc.perform(get("/api/v1/devices"))
@@ -76,7 +77,7 @@ class DeviceControllerTest {
 
 	@Test
 	void listUsesDefaultPageSizeAndNewestFirst() throws Exception {
-		when(deviceService.list(any(Pageable.class))).thenReturn(Page.empty());
+		when(deviceService.list(any(), any(Pageable.class))).thenReturn(Page.empty());
 
 		mockMvc.perform(get("/api/v1/devices")).andExpect(status().isOk());
 
@@ -88,7 +89,7 @@ class DeviceControllerTest {
 
 	@Test
 	void listPassesRequestedPageSizeAndSort() throws Exception {
-		when(deviceService.list(any(Pageable.class))).thenReturn(Page.empty());
+		when(deviceService.list(any(), any(Pageable.class))).thenReturn(Page.empty());
 
 		mockMvc.perform(get("/api/v1/devices").param("page", "2").param("size", "5").param("sort", "name,asc"))
 				.andExpect(status().isOk());
@@ -101,11 +102,50 @@ class DeviceControllerTest {
 
 	@Test
 	void listCapsPageSize() throws Exception {
-		when(deviceService.list(any(Pageable.class))).thenReturn(Page.empty());
+		when(deviceService.list(any(), any(Pageable.class))).thenReturn(Page.empty());
 
 		mockMvc.perform(get("/api/v1/devices").param("size", "1000")).andExpect(status().isOk());
 
 		assertThat(capturePageable().getPageSize()).isEqualTo(MAX_PAGE_SIZE);
+	}
+
+	@Test
+	void listPassesNoBrandWhenNotFiltering() throws Exception {
+		when(deviceService.list(any(), any(Pageable.class))).thenReturn(Page.empty());
+
+		mockMvc.perform(get("/api/v1/devices")).andExpect(status().isOk());
+
+		verify(deviceService).list(isNull(), any(Pageable.class));
+	}
+
+	@Test
+	void listFiltersByBrand() throws Exception {
+		when(deviceService.list(eq("Apple"), any(Pageable.class))).thenReturn(new PageImpl<>(
+				List.of(persisted("iPhone 17", "Apple", DeviceState.AVAILABLE)), PageRequest.of(0, 20), 1));
+
+		mockMvc.perform(get("/api/v1/devices").param("brand", "Apple"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].brand").value("Apple"))
+				.andExpect(jsonPath("$.totalElements").value(1));
+	}
+
+	@Test
+	void listRejectsBlankBrand() throws Exception {
+		mockMvc.perform(get("/api/v1/devices").param("brand", "   "))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.title").value("Validation failed"))
+				.andExpect(jsonPath("$.errors.brand").value("must not be blank"));
+
+		verifyNoInteractions(deviceService);
+	}
+
+	@Test
+	void listRejectsTooLongBrand() throws Exception {
+		mockMvc.perform(get("/api/v1/devices").param("brand", "x".repeat(Device.BRAND_MAX_LENGTH + 1)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors.brand").exists());
+
+		verifyNoInteractions(deviceService);
 	}
 
 	@Test
@@ -455,7 +495,7 @@ class DeviceControllerTest {
 
 	private Pageable capturePageable() {
 		ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-		verify(deviceService).list(captor.capture());
+		verify(deviceService).list(any(), captor.capture());
 		return captor.getValue();
 	}
 

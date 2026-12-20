@@ -8,10 +8,12 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 import tools.jackson.databind.exc.InvalidNullException;
 
@@ -38,6 +40,25 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail problem = ex.getBody();
 		problem.setTitle("Validation failed");
 		problem.setDetail("One or more fields are invalid");
+		problem.setProperty("errors", errors);
+		return handleExceptionInternal(ex, problem, headers, status, request);
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleHandlerMethodValidationException(
+			HandlerMethodValidationException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+
+		Map<String, String> errors = new LinkedHashMap<>();
+		for (ParameterValidationResult result : ex.getParameterValidationResults()) {
+			String parameter = Objects.requireNonNullElse(result.getMethodParameter().getParameterName(), "parameter");
+			result.getResolvableErrors().stream().findFirst().ifPresent(error -> errors.putIfAbsent(parameter,
+					Objects.requireNonNullElse(error.getDefaultMessage(), "is invalid")));
+		}
+
+		log.debug("Request parameter validation failed: {}", errors);
+
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "One or more parameters are invalid");
+		problem.setTitle("Validation failed");
 		problem.setProperty("errors", errors);
 		return handleExceptionInternal(ex, problem, headers, status, request);
 	}

@@ -123,9 +123,10 @@ it could be split into a pure domain model plus a separate JPA entity and mapper
   close it, but logs and the database are separate systems and can never be kept perfectly in sync.
   Anything that must be reliable (audit trail, events for other services) should be written in the
   same transaction as the data (audit table / transactional outbox).
-- **Indexes for filtering.** `creation_time` is indexed for the default listing order. When the
-  "fetch by brand / state" endpoints are added: a functional index on `lower(brand)` (case-insensitive search), and an index on
-  `state` only if query plans show it is used (low selectivity).
+- **Indexes.** `creation_time` (default listing order) and `lower(brand)` (case-insensitive brand
+  filter; the query uses `lower()` explicitly so the index always matches) are indexed. An index on
+  `state` will be added with the state filter only if query plans show it is used (3 values, low
+  selectivity).
 - **Entity equality.** `Device` uses Java's default `equals`/`hashCode`, which is correct within a
   persistence context. If devices get relationships or are kept in `Set`s across transactions, add an
   id-based `equals`/`hashCode` by hand (not Lombok's `@EqualsAndHashCode`/`@Data`).

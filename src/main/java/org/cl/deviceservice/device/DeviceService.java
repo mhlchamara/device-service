@@ -27,7 +27,10 @@ public class DeviceService {
 		return getById(id);
 	}
 
-	public Page<Device> list(Pageable pageable) {
+	public Page<Device> list(String brand, Pageable pageable) {
+		if (brand != null) {
+			return repository.findByBrandIgnoreCase(brand, pageable);
+		}
 		return repository.findAll(pageable);
 	}
 

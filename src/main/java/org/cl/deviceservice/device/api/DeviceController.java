@@ -1,6 +1,5 @@
 package org.cl.deviceservice.device.api;
 
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.cl.deviceservice.common.api.PageResponse;
 import org.cl.deviceservice.device.DeviceService;
@@ -17,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -38,9 +38,10 @@ class DeviceController implements DeviceApi {
 	@Override
 	@GetMapping
 	public PageResponse<DeviceResponse> list(
+			@RequestParam(required = false) String brand,
 			@ParameterObject @SortDefault(sort = "creationTime", direction = Sort.Direction.DESC) Pageable pageable) {
 		requireSortableFields(pageable.getSort());
-		return PageResponse.from(deviceService.list(pageable), DeviceResponse::from);
+		return PageResponse.from(deviceService.list(brand, pageable), DeviceResponse::from);
 	}
 
 	@Override
@@ -52,19 +53,19 @@ class DeviceController implements DeviceApi {
 	@Override
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public DeviceResponse create(@Valid @RequestBody CreateDeviceRequest request) {
+	public DeviceResponse create(@RequestBody CreateDeviceRequest request) {
 		return DeviceResponse.from(deviceService.create(request.name(), request.brand(), request.state()));
 	}
 
 	@Override
 	@PutMapping("/{id}")
-	public DeviceResponse update(@PathVariable UUID id, @Valid @RequestBody UpdateDeviceRequest request) {
+	public DeviceResponse update(@PathVariable UUID id, @RequestBody UpdateDeviceRequest request) {
 		return DeviceResponse.from(deviceService.update(id, request.name(), request.brand(), request.state()));
 	}
 
 	@Override
 	@PatchMapping(path = "/{id}", consumes = {MediaType.APPLICATION_JSON_VALUE, MERGE_PATCH_JSON})
-	public DeviceResponse patch(@PathVariable UUID id, @Valid @RequestBody PatchDeviceRequest request) {
+	public DeviceResponse patch(@PathVariable UUID id, @RequestBody PatchDeviceRequest request) {
 		return DeviceResponse.from(deviceService.update(id, request.getName(), request.getBrand(), request.getState()));
 	}
 

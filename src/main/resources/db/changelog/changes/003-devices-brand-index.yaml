@@ -1,0 +1,11 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-devices-brand-index
+      author: device-service
+      comment: Supports case-insensitive filtering by brand (lower(brand) = lower(?))
+      changes:
+        - sql:
+            sql: CREATE INDEX idx_devices_brand_lower ON devices (lower(brand))
+      rollback:
+        - sql:
+            sql: DROP INDEX IF EXISTS idx_devices_brand_lower

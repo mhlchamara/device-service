@@ -7,7 +7,11 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.cl.deviceservice.common.api.PageResponse;
+import org.cl.deviceservice.device.domain.Device;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
@@ -22,9 +26,10 @@ interface DeviceApi {
 			summary = "Fetch all devices",
 			description = "Returns devices one page at a time. `page` is zero-based; `size` defaults to 20 and is capped "
 					+ "at 100. Results are sorted newest first (`creationTime,desc`) unless `sort` is given, "
-					+ "e.g. `sort=name,asc`. Sortable fields: `name`, `brand`, `state`, `creationTime`.")
+					+ "e.g. `sort=name,asc`. Sortable fields: `name`, `brand`, `state`, `creationTime`. "
+					+ "Use `brand` to return only devices of that brand (exact match, case-insensitive).")
 	@ApiResponse(responseCode = "200", description = "A page of devices")
-	@ApiResponse(responseCode = "400", description = "Unsupported sort field",
+	@ApiResponse(responseCode = "400", description = "Unsupported sort field, or blank/too long brand",
 			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(implementation = ProblemDetail.class),
 					examples = @ExampleObject(value = """
@@ -38,7 +43,11 @@ interface DeviceApi {
 	@ApiResponse(responseCode = "500", description = "Unexpected error",
 			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(implementation = ProblemDetail.class)))
-	PageResponse<DeviceResponse> list(@ParameterObject Pageable pageable);
+	PageResponse<DeviceResponse> list(
+			@Parameter(description = "Filter by brand (exact match, case-insensitive)", example = "Apple")
+			@Pattern(regexp = PatchDeviceRequest.NOT_BLANK, message = "must not be blank")
+			@Size(max = Device.BRAND_MAX_LENGTH) String brand,
+			@ParameterObject Pageable pageable);
 
 	@Operation(summary = "Fetch a single device")
 	@ApiResponse(responseCode = "200", description = "Device found")
@@ -82,7 +91,7 @@ interface DeviceApi {
 	@ApiResponse(responseCode = "500", description = "Unexpected error",
 			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(implementation = ProblemDetail.class)))
-	DeviceResponse create(CreateDeviceRequest request);
+	DeviceResponse create(@Valid CreateDeviceRequest request);
 
 	@Operation(
 			summary = "Fully update a device",
@@ -120,7 +129,7 @@ interface DeviceApi {
 	@ApiResponse(responseCode = "500", description = "Unexpected error",
 			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(implementation = ProblemDetail.class)))
-	DeviceResponse update(@Parameter(description = "Device id") UUID id, UpdateDeviceRequest request);
+	DeviceResponse update(@Parameter(description = "Device id") UUID id, @Valid UpdateDeviceRequest request);
 
 	@Operation(
 			summary = "Partially update a device",
@@ -154,5 +163,5 @@ interface DeviceApi {
 	@ApiResponse(responseCode = "500", description = "Unexpected error",
 			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(implementation = ProblemDetail.class)))
-	DeviceResponse patch(@Parameter(description = "Device id") UUID id, PatchDeviceRequest request);
+	DeviceResponse patch(@Parameter(description = "Device id") UUID id, @Valid PatchDeviceRequest request);
 }

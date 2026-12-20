@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -228,6 +229,29 @@ class DeviceApiIntegrationTest {
 	@Test
 	void listReturnsEmptyPageWhenThereAreNoDevices() throws Exception {
 		mockMvc.perform(get("/api/v1/devices"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content").isEmpty())
+				.andExpect(jsonPath("$.totalElements").value(0));
+	}
+
+	@Test
+	void listFiltersByBrandIgnoringCase() throws Exception {
+		repository.saveAll(List.of(
+				new Device("iPhone 17", "Apple", DeviceState.AVAILABLE),
+				new Device("iPad Air", "APPLE", DeviceState.IN_USE),
+				new Device("Pixel 10", "Google", DeviceState.AVAILABLE)));
+
+		mockMvc.perform(get("/api/v1/devices").param("brand", "apple").param("sort", "name,asc"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.content[*].brand", containsInAnyOrder("Apple", "APPLE")));
+	}
+
+	@Test
+	void listReturnsEmptyPageForUnknownBrand() throws Exception {
+		repository.save(new Device("Pixel 10", "Google", DeviceState.AVAILABLE));
+
+		mockMvc.perform(get("/api/v1/devices").param("brand", "Nokia"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.content").isEmpty())
 				.andExpect(jsonPath("$.totalElements").value(0));
