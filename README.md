@@ -116,7 +116,7 @@ it could be split into a pure domain model plus a separate JPA entity and mapper
 
 ## Known limitations and future improvements
 
-- **"Created/Updated device" log lines are written before commit.** `DeviceService` relies on `save`
+- **"Created/Updated/Deleted device" log lines are written before commit.** `DeviceService` relies on `save`
   and dirty checking, so the SQL runs when the transaction commits, after the log line. If the commit
   fails, the log shows the change as done, immediately followed by an ERROR from the global exception
   handler (or a `409` for a concurrent modification).
@@ -124,6 +124,16 @@ it could be split into a pure domain model plus a separate JPA entity and mapper
   close it, but logs and the database are separate systems and can never be kept perfectly in sync.
   Anything that must be reliable (audit trail, events for other services) should be written in the
   same transaction as the data (audit table / transactional outbox).
+- **No audit trail for deletions (or updates).** A deleted device is removed permanently; only a log
+  line remains. For production, record changes in the same transaction as the data, e.g. a
+  `device_audit` table (operation, previous values, timestamp, actor) or Hibernate Envers, which keeps
+  revision tables automatically. Soft delete (`deleted_at` column) is an alternative when devices must
+  be restorable, at the cost of filtering every query. Recording the actor requires authentication,
+  which the API does not have yet. Audit data grows without bound, so it needs a retention policy:
+  how long records must be kept (business, legal or compliance requirements), and a scheduled job to
+  purge or archive older entries (e.g. to cold storage), with an index on the audit timestamp to keep
+  that cleanup cheap. Audit records may contain personal data, so retention must also respect
+  data-protection rules such as GDPR.
 - **Indexes.** `creation_time` (default listing order) and `lower(brand)` (case-insensitive brand
   filter; the specification compares `lower(brand)` explicitly so the index always matches) are indexed. `state` is
   deliberately not indexed: with only three values an index is rarely selective enough to be used.

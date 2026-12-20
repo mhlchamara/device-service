@@ -20,6 +20,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -281,5 +282,49 @@ class DeviceApiIntegrationTest {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalElements").value(1))
 				.andExpect(jsonPath("$.content[0].name").value("iPhone 17"));
+	}
+
+	@Test
+	void deleteRemovesDevice() throws Exception {
+		Device available = repository.save(new Device("iPhone 17", "Apple", DeviceState.AVAILABLE));
+
+		mockMvc.perform(delete("/api/v1/devices/{id}", available.getId()))
+				.andExpect(status().isNoContent());
+
+		assertThat(repository.existsById(available.getId())).isFalse();
+		mockMvc.perform(get("/api/v1/devices/{id}", available.getId()))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void deleteRejectsDeviceInUse() throws Exception {
+		Device inUse = repository.save(new Device("Pixel 10", "Google", DeviceState.IN_USE));
+
+		mockMvc.perform(delete("/api/v1/devices/{id}", inUse.getId()))
+				.andExpect(status().isConflict());
+
+		assertThat(repository.existsById(inUse.getId())).isTrue();
+	}
+
+	@Test
+	void deleteSucceedsAfterReleasingDevice() throws Exception {
+		Device inUse = repository.save(new Device("Pixel 10", "Google", DeviceState.IN_USE));
+
+		mockMvc.perform(patch("/api/v1/devices/{id}", inUse.getId())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("""
+								{"state": "AVAILABLE"}
+								"""))
+				.andExpect(status().isOk());
+		mockMvc.perform(delete("/api/v1/devices/{id}", inUse.getId()))
+				.andExpect(status().isNoContent());
+
+		assertThat(repository.existsById(inUse.getId())).isFalse();
+	}
+
+	@Test
+	void deleteReturns404ForUnknownDevice() throws Exception {
+		mockMvc.perform(delete("/api/v1/devices/{id}", UUID.randomUUID()))
+				.andExpect(status().isNotFound());
 	}
 }

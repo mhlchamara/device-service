@@ -10,6 +10,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.web.SortDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -69,6 +70,13 @@ class DeviceController implements DeviceApi {
 	@PatchMapping(path = "/{id}", consumes = {MediaType.APPLICATION_JSON_VALUE, MERGE_PATCH_JSON})
 	public DeviceResponse patch(@PathVariable UUID id, @RequestBody PatchDeviceRequest request) {
 		return DeviceResponse.from(deviceService.update(id, request.getName(), request.getBrand(), request.getState()));
+	}
+
+	@Override
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	public void delete(@PathVariable UUID id) {
+		deviceService.delete(id);
 	}
 
 	private static void requireSortableFields(Sort sort) {

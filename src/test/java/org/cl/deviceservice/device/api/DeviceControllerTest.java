@@ -33,13 +33,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -522,6 +525,42 @@ class DeviceControllerTest {
 				""")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.title").value("Device is in use"));
+	}
+
+	@Test
+	void deleteReturns204() throws Exception {
+		mockMvc.perform(delete("/api/v1/devices/{id}", ID))
+				.andExpect(status().isNoContent())
+				.andExpect(content().string(""));
+
+		verify(deviceService).delete(ID);
+	}
+
+	@Test
+	void deleteReturns404WhenDeviceDoesNotExist() throws Exception {
+		doThrow(new DeviceNotFoundException(ID)).when(deviceService).delete(ID);
+
+		mockMvc.perform(delete("/api/v1/devices/{id}", ID))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.title").value("Device not found"));
+	}
+
+	@Test
+	void deleteReturns409WhenDeviceIsInUse() throws Exception {
+		doThrow(new DeviceInUseException(ID, "deletion")).when(deviceService).delete(ID);
+
+		mockMvc.perform(delete("/api/v1/devices/{id}", ID))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.title").value("Device is in use"))
+				.andExpect(jsonPath("$.detail").value("Device " + ID + " is in use; deletion is not allowed"));
+	}
+
+	@Test
+	void deleteRejectsInvalidId() throws Exception {
+		mockMvc.perform(delete("/api/v1/devices/{id}", "not-a-uuid"))
+				.andExpect(status().isBadRequest());
+
+		verifyNoInteractions(deviceService);
 	}
 
 	private Pageable capturePageable() {

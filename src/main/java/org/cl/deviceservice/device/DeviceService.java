@@ -47,6 +47,14 @@ public class DeviceService {
 		return device;
 	}
 
+	@Transactional
+	public void delete(UUID id) {
+		Device device = getById(id);
+		device.assertDeletable();
+		repository.delete(device);
+		log.info("Deleted device id={}", id);
+	}
+
 	private Device getById(UUID id) {
 		return repository.findById(id).orElseThrow(() -> new DeviceNotFoundException(id));
 	}

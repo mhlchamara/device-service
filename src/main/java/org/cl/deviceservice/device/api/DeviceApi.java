@@ -167,4 +167,31 @@ interface DeviceApi {
 			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(implementation = ProblemDetail.class)))
 	DeviceResponse patch(@Parameter(description = "Device id") UUID id, @Valid PatchDeviceRequest request);
+
+	@Operation(
+			summary = "Delete a device",
+			description = "Deletes the device. Devices that are `IN_USE` cannot be deleted; release them first "
+					+ "(e.g. PATCH the state to `AVAILABLE`).")
+	@ApiResponse(responseCode = "204", description = "Device deleted")
+	@ApiResponse(responseCode = "400", description = "Invalid id (not a UUID)",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "404", description = "Device not found",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	@ApiResponse(responseCode = "409", description = "Device is IN_USE, or was modified concurrently",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class),
+					examples = @ExampleObject(value = """
+							{
+							  "type": "about:blank",
+							  "title": "Device is in use",
+							  "status": 409,
+							  "detail": "Device 3f1c2b8e-6a4d-4c1e-9f0a-1b2c3d4e5f60 is in use; deletion is not allowed"
+							}
+							""")))
+	@ApiResponse(responseCode = "500", description = "Unexpected error",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	void delete(@Parameter(description = "Device id") UUID id);
 }

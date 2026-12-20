@@ -132,4 +132,34 @@ class DeviceServiceTest {
 
 		assertThat(service.list("apple", DeviceState.IN_USE, pageable)).isSameAs(page);
 	}
+
+	@Test
+	void deleteRemovesDeviceThatIsNotInUse() {
+		UUID id = UUID.randomUUID();
+		Device available = new Device("iPhone 17", "Apple", DeviceState.AVAILABLE);
+		when(repository.findById(id)).thenReturn(Optional.of(available));
+
+		service.delete(id);
+
+		verify(repository).delete(available);
+	}
+
+	@Test
+	void deleteRejectsDeviceInUse() {
+		UUID id = UUID.randomUUID();
+		Device inUse = new Device("iPhone 17", "Apple", DeviceState.IN_USE);
+		when(repository.findById(id)).thenReturn(Optional.of(inUse));
+
+		assertThatThrownBy(() -> service.delete(id)).isInstanceOf(DeviceInUseException.class);
+		verify(repository, never()).delete(any(Device.class));
+	}
+
+	@Test
+	void deleteThrowsWhenDeviceDoesNotExist() {
+		UUID id = UUID.randomUUID();
+		when(repository.findById(id)).thenReturn(Optional.empty());
+
+		assertThatThrownBy(() -> service.delete(id)).isInstanceOf(DeviceNotFoundException.class);
+		verify(repository, never()).delete(any(Device.class));
+	}
 }
