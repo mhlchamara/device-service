@@ -72,6 +72,16 @@ Health check: `GET /actuator/health`.
 
 Docker must be running: repository and integration tests use a real PostgreSQL via Testcontainers.
 
+### Test coverage
+
+Coverage is measured with JaCoCo. `./gradlew test` also generates the report:
+
+- HTML: `build/reports/jacoco/test/html/index.html`
+- XML (for CI tools such as Sonar or Codecov): `build/reports/jacoco/test/jacocoTestReport.xml`
+
+`./gradlew check` (and therefore `./gradlew build`) fails if coverage drops below **90% of lines** or
+**80% of branches**. Lombok-generated code (`lombok.config`) and the `main` class are excluded.
+
 - `DeviceTest` – domain rules (unit)
 - `DeviceServiceTest` – service logic with a mocked repository (unit)
 - `DeviceControllerTest` – web layer: request validation, status codes, error mapping (`@WebMvcTest`)
