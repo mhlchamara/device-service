@@ -100,38 +100,53 @@ class DeviceRepositoryTest {
 	}
 
 	@Test
-	void findsByBrandIgnoringCase() {
-		repository.saveAllAndFlush(List.of(
-				new Device("iPhone 17", "Apple", DeviceState.AVAILABLE),
-				new Device("iPad Air", "apple", DeviceState.INACTIVE),
-				new Device("Pixel 9", "Google", DeviceState.AVAILABLE)));
+	void specificationWithoutFiltersMatchesAllDevices() {
+		saveSampleDevices();
 
-		assertThat(repository.findByBrandIgnoreCase("APPLE", FIRST_PAGE))
+		assertThat(repository.findAll(DeviceSpecifications.matching(null, null), FIRST_PAGE))
+				.extracting(Device::getName)
+				.containsExactlyInAnyOrder("iPhone 17", "iPad Air", "Pixel 9", "Galaxy S26");
+	}
+
+	@Test
+	void specificationFiltersByBrandIgnoringCase() {
+		saveSampleDevices();
+
+		assertThat(repository.findAll(DeviceSpecifications.matching("APPLE", null), FIRST_PAGE))
 				.extracting(Device::getName)
 				.containsExactlyInAnyOrder("iPhone 17", "iPad Air");
 	}
 
 	@Test
-	void findsByState() {
-		repository.saveAllAndFlush(List.of(
-				new Device("iPhone 17", "Apple", DeviceState.IN_USE),
-				new Device("Pixel 9", "Google", DeviceState.IN_USE),
-				new Device("Galaxy S26", "Samsung", DeviceState.AVAILABLE)));
+	void specificationFiltersByState() {
+		saveSampleDevices();
 
-		assertThat(repository.findByState(DeviceState.IN_USE, FIRST_PAGE))
+		assertThat(repository.findAll(DeviceSpecifications.matching(null, DeviceState.IN_USE), FIRST_PAGE))
 				.extracting(Device::getName)
 				.containsExactlyInAnyOrder("iPhone 17", "Pixel 9");
 	}
 
 	@Test
-	void findsByBrandAndState() {
-		repository.saveAllAndFlush(List.of(
-				new Device("iPhone 17", "Apple", DeviceState.IN_USE),
-				new Device("iPad Air", "Apple", DeviceState.AVAILABLE),
-				new Device("Pixel 9", "Google", DeviceState.IN_USE)));
+	void specificationCombinesBrandAndState() {
+		saveSampleDevices();
 
-		assertThat(repository.findByBrandIgnoreCaseAndState("apple", DeviceState.IN_USE, FIRST_PAGE))
+		assertThat(repository.findAll(DeviceSpecifications.matching("apple", DeviceState.IN_USE), FIRST_PAGE))
 				.extracting(Device::getName)
 				.containsExactly("iPhone 17");
+	}
+
+	@Test
+	void specificationTreatsWildcardsLiterally() {
+		saveSampleDevices();
+
+		assertThat(repository.findAll(DeviceSpecifications.matching("%", null), FIRST_PAGE)).isEmpty();
+	}
+
+	private void saveSampleDevices() {
+		repository.saveAllAndFlush(List.of(
+				new Device("iPhone 17", "Apple", DeviceState.IN_USE),
+				new Device("iPad Air", "apple", DeviceState.INACTIVE),
+				new Device("Pixel 9", "Google", DeviceState.IN_USE),
+				new Device("Galaxy S26", "Samsung", DeviceState.AVAILABLE)));
 	}
 }

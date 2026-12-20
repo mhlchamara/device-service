@@ -101,7 +101,8 @@ Endpoint descriptions, request/response schemas, examples and error responses ar
 ```
 org.cl.deviceservice
 ├── device          DeviceService (use cases)
-│   ├── domain      Device entity (domain rules + JPA mapping), DeviceState, DeviceRepository
+│   ├── domain      Device entity (domain rules + JPA mapping), DeviceState, DeviceRepository,
+│   │               DeviceSpecifications (composable query filters)
 │   ├── exception   Domain exceptions (not found, in use, invalid)
 │   └── api         REST controller, OpenAPI contract (DeviceApi), DTOs, device error mapping
 └── common
@@ -124,9 +125,9 @@ it could be split into a pure domain model plus a separate JPA entity and mapper
   Anything that must be reliable (audit trail, events for other services) should be written in the
   same transaction as the data (audit table / transactional outbox).
 - **Indexes.** `creation_time` (default listing order) and `lower(brand)` (case-insensitive brand
-  filter; the query uses `lower()` explicitly so the index always matches) are indexed. An index on
-  `state` will be added with the state filter only if query plans show it is used (3 values, low
-  selectivity).
+  filter; the specification compares `lower(brand)` explicitly so the index always matches) are indexed. `state` is
+  deliberately not indexed: with only three values an index is rarely selective enough to be used.
+  Add one (or a partial index per state) if query plans on real data show a benefit.
 - **Entity equality.** `Device` uses Java's default `equals`/`hashCode`, which is correct within a
   persistence context. If devices get relationships or are kept in `Set`s across transactions, add an
   id-based `equals`/`hashCode` by hand (not Lombok's `@EqualsAndHashCode`/`@Data`).

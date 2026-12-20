@@ -1,6 +1,7 @@
 package org.cl.deviceservice.common.api;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -18,8 +19,10 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import tools.jackson.databind.exc.InvalidNullException;
 
 import java.util.LinkedHashMap;
+import java.util.Arrays;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Slf4j
 @RestControllerAdvice
@@ -60,6 +63,24 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "One or more parameters are invalid");
 		problem.setTitle("Validation failed");
 		problem.setProperty("errors", errors);
+		return handleExceptionInternal(ex, problem, headers, status, request);
+	}
+
+	@Override
+	protected ResponseEntity<Object> handleTypeMismatch(
+			TypeMismatchException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+
+		String parameter = Objects.requireNonNullElse(ex.getPropertyName(), "parameter");
+		Class<?> requiredType = ex.getRequiredType();
+		String message = requiredType != null && requiredType.isEnum()
+				? "must be one of " + Arrays.stream(requiredType.getEnumConstants())
+						.map(Object::toString).collect(Collectors.joining(", "))
+				: "has an invalid value";
+		log.debug("Request parameter '{}' has an invalid value: {}", parameter, ex.getValue());
+
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, "One or more parameters are invalid");
+		problem.setTitle("Validation failed");
+		problem.setProperty("errors", Map.of(parameter, message));
 		return handleExceptionInternal(ex, problem, headers, status, request);
 	}
 

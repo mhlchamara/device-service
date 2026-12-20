@@ -3,6 +3,7 @@ package org.cl.deviceservice.device.api;
 import lombok.RequiredArgsConstructor;
 import org.cl.deviceservice.common.api.PageResponse;
 import org.cl.deviceservice.device.DeviceService;
+import org.cl.deviceservice.device.domain.DeviceState;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -39,9 +40,10 @@ class DeviceController implements DeviceApi {
 	@GetMapping
 	public PageResponse<DeviceResponse> list(
 			@RequestParam(required = false) String brand,
+			@RequestParam(required = false) DeviceState state,
 			@ParameterObject @SortDefault(sort = "creationTime", direction = Sort.Direction.DESC) Pageable pageable) {
 		requireSortableFields(pageable.getSort());
-		return PageResponse.from(deviceService.list(brand, pageable), DeviceResponse::from);
+		return PageResponse.from(deviceService.list(brand, state, pageable), DeviceResponse::from);
 	}
 
 	@Override

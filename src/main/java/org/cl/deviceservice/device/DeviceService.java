@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.cl.deviceservice.device.domain.Device;
 import org.cl.deviceservice.device.domain.DeviceRepository;
+import org.cl.deviceservice.device.domain.DeviceSpecifications;
 import org.cl.deviceservice.device.domain.DeviceState;
 import org.cl.deviceservice.device.exception.DeviceNotFoundException;
 import org.springframework.data.domain.Page;
@@ -27,11 +28,8 @@ public class DeviceService {
 		return getById(id);
 	}
 
-	public Page<Device> list(String brand, Pageable pageable) {
-		if (brand != null) {
-			return repository.findByBrandIgnoreCase(brand, pageable);
-		}
-		return repository.findAll(pageable);
+	public Page<Device> list(String brand, DeviceState state, Pageable pageable) {
+		return repository.findAll(DeviceSpecifications.matching(brand, state), pageable);
 	}
 
 	@Transactional

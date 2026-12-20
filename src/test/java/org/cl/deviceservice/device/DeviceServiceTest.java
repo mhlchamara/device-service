@@ -16,6 +16,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +25,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -122,22 +124,12 @@ class DeviceServiceTest {
 	}
 
 	@Test
-	void listReturnsAllDevicesWithoutFilter() {
+	@SuppressWarnings("unchecked")
+	void listQueriesRepositoryWithFiltersAndPage() {
 		Pageable pageable = PageRequest.of(1, 2);
-		Page<Device> page = new PageImpl<>(List.of(new Device("iPhone 17", "Apple", DeviceState.AVAILABLE)), pageable, 3);
-		when(repository.findAll(pageable)).thenReturn(page);
+		Page<Device> page = new PageImpl<>(List.of(new Device("iPhone 17", "Apple", DeviceState.IN_USE)), pageable, 3);
+		when(repository.findAll(any(Specification.class), eq(pageable))).thenReturn(page);
 
-		assertThat(service.list(null, pageable)).isSameAs(page);
-		verify(repository, never()).findByBrandIgnoreCase(any(), any());
-	}
-
-	@Test
-	void listFiltersByBrand() {
-		Pageable pageable = PageRequest.of(0, 20);
-		Page<Device> page = new PageImpl<>(List.of(new Device("iPhone 17", "Apple", DeviceState.AVAILABLE)), pageable, 1);
-		when(repository.findByBrandIgnoreCase("apple", pageable)).thenReturn(page);
-
-		assertThat(service.list("apple", pageable)).isSameAs(page);
-		verify(repository, never()).findAll(any(Pageable.class));
+		assertThat(service.list("apple", DeviceState.IN_USE, pageable)).isSameAs(page);
 	}
 }

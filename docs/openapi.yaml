@@ -23,8 +23,8 @@ paths:
       description: "Returns devices one page at a time. `page` is zero-based; `size`\
         \ defaults to 20 and is capped at 100. Results are sorted newest first (`creationTime,desc`)\
         \ unless `sort` is given, e.g. `sort=name,asc`. Sortable fields: `name`, `brand`,\
-        \ `state`, `creationTime`. Use `brand` to return only devices of that brand\
-        \ (exact match, case-insensitive)."
+        \ `state`, `creationTime`. Filter with `brand` (exact match, case-insensitive)\
+        \ and/or `state`; both filters can be combined."
       operationId: list
       parameters:
       - description: "Filter by brand (exact match, case-insensitive)"
@@ -37,6 +37,17 @@ paths:
           maxLength: 100
           minLength: 0
           pattern: .*\S.*
+      - description: Filter by state
+        example: AVAILABLE
+        in: query
+        name: state
+        required: false
+        schema:
+          enum:
+          - AVAILABLE
+          - IN_USE
+          - INACTIVE
+          type: string
       - description: Zero-based page index (0..N)
         in: query
         name: page
@@ -82,7 +93,7 @@ paths:
                   \ creationTime"
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
-          description: "Unsupported sort field, or blank/too long brand"
+          description: "Unsupported sort field, blank/too long brand or unknown state"
         "500":
           content:
             application/problem+json:

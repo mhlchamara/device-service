@@ -61,7 +61,7 @@ class DeviceControllerTest {
 
 	@Test
 	void listReturnsPageOfDevices() throws Exception {
-		when(deviceService.list(any(), any(Pageable.class))).thenReturn(new PageImpl<>(
+		when(deviceService.list(any(), any(), any(Pageable.class))).thenReturn(new PageImpl<>(
 				List.of(persisted("iPhone 17", "Apple", DeviceState.AVAILABLE)), PageRequest.of(0, 20), 1));
 
 		mockMvc.perform(get("/api/v1/devices"))
@@ -77,7 +77,7 @@ class DeviceControllerTest {
 
 	@Test
 	void listUsesDefaultPageSizeAndNewestFirst() throws Exception {
-		when(deviceService.list(any(), any(Pageable.class))).thenReturn(Page.empty());
+		when(deviceService.list(any(), any(), any(Pageable.class))).thenReturn(Page.empty());
 
 		mockMvc.perform(get("/api/v1/devices")).andExpect(status().isOk());
 
@@ -89,7 +89,7 @@ class DeviceControllerTest {
 
 	@Test
 	void listPassesRequestedPageSizeAndSort() throws Exception {
-		when(deviceService.list(any(), any(Pageable.class))).thenReturn(Page.empty());
+		when(deviceService.list(any(), any(), any(Pageable.class))).thenReturn(Page.empty());
 
 		mockMvc.perform(get("/api/v1/devices").param("page", "2").param("size", "5").param("sort", "name,asc"))
 				.andExpect(status().isOk());
@@ -102,7 +102,7 @@ class DeviceControllerTest {
 
 	@Test
 	void listCapsPageSize() throws Exception {
-		when(deviceService.list(any(), any(Pageable.class))).thenReturn(Page.empty());
+		when(deviceService.list(any(), any(), any(Pageable.class))).thenReturn(Page.empty());
 
 		mockMvc.perform(get("/api/v1/devices").param("size", "1000")).andExpect(status().isOk());
 
@@ -111,16 +111,16 @@ class DeviceControllerTest {
 
 	@Test
 	void listPassesNoBrandWhenNotFiltering() throws Exception {
-		when(deviceService.list(any(), any(Pageable.class))).thenReturn(Page.empty());
+		when(deviceService.list(any(), any(), any(Pageable.class))).thenReturn(Page.empty());
 
 		mockMvc.perform(get("/api/v1/devices")).andExpect(status().isOk());
 
-		verify(deviceService).list(isNull(), any(Pageable.class));
+		verify(deviceService).list(isNull(), isNull(), any(Pageable.class));
 	}
 
 	@Test
 	void listFiltersByBrand() throws Exception {
-		when(deviceService.list(eq("Apple"), any(Pageable.class))).thenReturn(new PageImpl<>(
+		when(deviceService.list(eq("Apple"), isNull(), any(Pageable.class))).thenReturn(new PageImpl<>(
 				List.of(persisted("iPhone 17", "Apple", DeviceState.AVAILABLE)), PageRequest.of(0, 20), 1));
 
 		mockMvc.perform(get("/api/v1/devices").param("brand", "Apple"))
@@ -144,6 +144,37 @@ class DeviceControllerTest {
 		mockMvc.perform(get("/api/v1/devices").param("brand", "x".repeat(Device.BRAND_MAX_LENGTH + 1)))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errors.brand").exists());
+
+		verifyNoInteractions(deviceService);
+	}
+
+	@Test
+	void listFiltersByState() throws Exception {
+		when(deviceService.list(isNull(), eq(DeviceState.IN_USE), any(Pageable.class))).thenReturn(new PageImpl<>(
+				List.of(persisted("iPhone 17", "Apple", DeviceState.IN_USE)), PageRequest.of(0, 20), 1));
+
+		mockMvc.perform(get("/api/v1/devices").param("state", "IN_USE"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].state").value("IN_USE"))
+				.andExpect(jsonPath("$.totalElements").value(1));
+	}
+
+	@Test
+	void listFiltersByBrandAndState() throws Exception {
+		when(deviceService.list(any(), any(), any(Pageable.class))).thenReturn(Page.empty());
+
+		mockMvc.perform(get("/api/v1/devices").param("brand", "Apple").param("state", "INACTIVE"))
+				.andExpect(status().isOk());
+
+		verify(deviceService).list(eq("Apple"), eq(DeviceState.INACTIVE), any(Pageable.class));
+	}
+
+	@Test
+	void listRejectsUnknownState() throws Exception {
+		mockMvc.perform(get("/api/v1/devices").param("state", "BROKEN"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.title").value("Validation failed"))
+				.andExpect(jsonPath("$.errors.state").value("must be one of AVAILABLE, IN_USE, INACTIVE"));
 
 		verifyNoInteractions(deviceService);
 	}
@@ -495,7 +526,7 @@ class DeviceControllerTest {
 
 	private Pageable capturePageable() {
 		ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
-		verify(deviceService).list(any(), captor.capture());
+		verify(deviceService).list(any(), any(), captor.capture());
 		return captor.getValue();
 	}
 

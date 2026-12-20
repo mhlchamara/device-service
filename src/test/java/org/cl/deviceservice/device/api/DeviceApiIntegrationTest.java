@@ -256,4 +256,30 @@ class DeviceApiIntegrationTest {
 				.andExpect(jsonPath("$.content").isEmpty())
 				.andExpect(jsonPath("$.totalElements").value(0));
 	}
+
+	@Test
+	void listFiltersByState() throws Exception {
+		repository.saveAll(List.of(
+				new Device("iPhone 17", "Apple", DeviceState.IN_USE),
+				new Device("Pixel 10", "Google", DeviceState.IN_USE),
+				new Device("Galaxy S26", "Samsung", DeviceState.AVAILABLE)));
+
+		mockMvc.perform(get("/api/v1/devices").param("state", "IN_USE"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.content[*].name", containsInAnyOrder("iPhone 17", "Pixel 10")));
+	}
+
+	@Test
+	void listCombinesBrandAndStateFilters() throws Exception {
+		repository.saveAll(List.of(
+				new Device("iPhone 17", "Apple", DeviceState.IN_USE),
+				new Device("iPad Air", "Apple", DeviceState.AVAILABLE),
+				new Device("Pixel 10", "Google", DeviceState.IN_USE)));
+
+		mockMvc.perform(get("/api/v1/devices").param("brand", "APPLE").param("state", "IN_USE"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.content[0].name").value("iPhone 17"));
+	}
 }

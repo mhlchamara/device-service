@@ -12,6 +12,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.cl.deviceservice.common.api.PageResponse;
 import org.cl.deviceservice.device.domain.Device;
+import org.cl.deviceservice.device.domain.DeviceState;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
@@ -27,9 +28,10 @@ interface DeviceApi {
 			description = "Returns devices one page at a time. `page` is zero-based; `size` defaults to 20 and is capped "
 					+ "at 100. Results are sorted newest first (`creationTime,desc`) unless `sort` is given, "
 					+ "e.g. `sort=name,asc`. Sortable fields: `name`, `brand`, `state`, `creationTime`. "
-					+ "Use `brand` to return only devices of that brand (exact match, case-insensitive).")
+					+ "Filter with `brand` (exact match, case-insensitive) and/or `state`; "
+					+ "both filters can be combined.")
 	@ApiResponse(responseCode = "200", description = "A page of devices")
-	@ApiResponse(responseCode = "400", description = "Unsupported sort field, or blank/too long brand",
+	@ApiResponse(responseCode = "400", description = "Unsupported sort field, blank/too long brand or unknown state",
 			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
 					schema = @Schema(implementation = ProblemDetail.class),
 					examples = @ExampleObject(value = """
@@ -47,6 +49,7 @@ interface DeviceApi {
 			@Parameter(description = "Filter by brand (exact match, case-insensitive)", example = "Apple")
 			@Pattern(regexp = PatchDeviceRequest.NOT_BLANK, message = "must not be blank")
 			@Size(max = Device.BRAND_MAX_LENGTH) String brand,
+			@Parameter(description = "Filter by state", example = "AVAILABLE") DeviceState state,
 			@ParameterObject Pageable pageable);
 
 	@Operation(summary = "Fetch a single device")
