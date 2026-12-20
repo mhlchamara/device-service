@@ -19,6 +19,68 @@ tags:
   name: Devices
 paths:
   /api/v1/devices:
+    get:
+      tags:
+        - Devices
+      summary: Fetch all devices
+      description: "Returns devices one page at a time. `page` is zero-based; `size`\
+        \ defaults to 20 and is capped at 100. Results are sorted newest first (`creationTime,desc`)\
+        \ unless `sort` is given, e.g. `sort=name,asc`. Sortable fields: `name`, `brand`,\
+        \ `state`, `creationTime`."
+      operationId: list
+      parameters:
+        - name: page
+          in: query
+          description: Zero-based page index (0..N)
+          required: false
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+        - name: size
+          in: query
+          description: The size of the page to be returned
+          required: false
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+        - name: sort
+          in: query
+          description: "Sorting criteria in the format: property,(asc|desc). Default\
+            \ sort order is ascending. Multiple sort criteria are supported."
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        "200":
+          description: A page of devices
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PageResponseDeviceResponse"
+        "400":
+          description: Unsupported sort field
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+              examples:
+                default:
+                  value:
+                    type: about:blank
+                    title: Bad Request
+                    status: 400
+                    detail: "Cannot sort by 'version'; allowed fields: name, brand, state,\
+                      \ creationTime"
+        "500":
+          description: Unexpected error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
     post:
       description: Creates a device. `state` is optional and defaults to `AVAILABLE`.
         The id and creation time are assigned by the server and returned in the body;
@@ -304,6 +366,35 @@ components:
           - IN_USE
           - INACTIVE
           example: AVAILABLE
+    PageResponseDeviceResponse:
+      type: object
+      description: A page of results
+      properties:
+        content:
+          type: array
+          description: Items on this page
+          items:
+            $ref: "#/components/schemas/Device"
+        page:
+          type: integer
+          format: int32
+          description: Zero-based page number
+          example: 0
+        size:
+          type: integer
+          format: int32
+          description: Requested page size
+          example: 20
+        totalElements:
+          type: integer
+          format: int64
+          description: Total number of items across all pages
+          example: 42
+        totalPages:
+          type: integer
+          format: int32
+          description: Total number of pages
+          example: 3
     PatchDeviceRequest:
       type: object
       description: "Partial update: only the fields present are changed, omitted fields\

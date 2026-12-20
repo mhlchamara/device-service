@@ -6,6 +6,8 @@ import org.cl.deviceservice.device.domain.Device;
 import org.cl.deviceservice.device.domain.DeviceRepository;
 import org.cl.deviceservice.device.domain.DeviceState;
 import org.cl.deviceservice.device.exception.DeviceNotFoundException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,10 @@ public class DeviceService {
 
 	public Device get(UUID id) {
 		return getById(id);
+	}
+
+	public Page<Device> list(Pageable pageable) {
+		return repository.findAll(pageable);
 	}
 
 	@Transactional

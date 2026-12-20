@@ -12,7 +12,12 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -114,5 +119,14 @@ class DeviceServiceTest {
 		assertThatThrownBy(() -> service.get(id))
 				.isInstanceOf(DeviceNotFoundException.class)
 				.hasMessageContaining(id.toString());
+	}
+
+	@Test
+	void listReturnsRequestedPage() {
+		Pageable pageable = PageRequest.of(1, 2);
+		Page<Device> page = new PageImpl<>(List.of(new Device("iPhone 17", "Apple", DeviceState.AVAILABLE)), pageable, 3);
+		when(repository.findAll(pageable)).thenReturn(page);
+
+		assertThat(service.list(pageable)).isSameAs(page);
 	}
 }

@@ -2,7 +2,12 @@ package org.cl.deviceservice.device.api;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.cl.deviceservice.common.api.PageResponse;
 import org.cl.deviceservice.device.DeviceService;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.SortDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,7 +19,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Set;
 import java.util.UUID;
 
 @RestController
@@ -24,8 +31,17 @@ class DeviceController implements DeviceApi {
 
 	static final String BASE_PATH = "/api/v1/devices";
 	static final String MERGE_PATCH_JSON = "application/merge-patch+json";
+	static final Set<String> SORTABLE_FIELDS = Set.of("name", "brand", "state", "creationTime");
 
 	private final DeviceService deviceService;
+
+	@Override
+	@GetMapping
+	public PageResponse<DeviceResponse> list(
+			@ParameterObject @SortDefault(sort = "creationTime", direction = Sort.Direction.DESC) Pageable pageable) {
+		requireSortableFields(pageable.getSort());
+		return PageResponse.from(deviceService.list(pageable), DeviceResponse::from);
+	}
 
 	@Override
 	@GetMapping("/{id}")
@@ -50,5 +66,14 @@ class DeviceController implements DeviceApi {
 	@PatchMapping(path = "/{id}", consumes = {MediaType.APPLICATION_JSON_VALUE, MERGE_PATCH_JSON})
 	public DeviceResponse patch(@PathVariable UUID id, @Valid @RequestBody PatchDeviceRequest request) {
 		return DeviceResponse.from(deviceService.update(id, request.getName(), request.getBrand(), request.getState()));
+	}
+
+	private static void requireSortableFields(Sort sort) {
+		for (Sort.Order order : sort) {
+			if (!SORTABLE_FIELDS.contains(order.getProperty())) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+						"Cannot sort by '%s'; allowed fields: name, brand, state, creationTime".formatted(order.getProperty()));
+			}
+		}
 	}
 }

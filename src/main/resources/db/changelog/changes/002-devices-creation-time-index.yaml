@@ -1,0 +1,17 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-devices-creation-time-index
+      author: device-service
+      comment: Supports the default listing order (newest first) with LIMIT/OFFSET
+      changes:
+        - createIndex:
+            tableName: devices
+            indexName: idx_devices_creation_time
+            columns:
+              - column:
+                  name: creation_time
+                  descending: true
+      rollback:
+        - dropIndex:
+            tableName: devices
+            indexName: idx_devices_creation_time

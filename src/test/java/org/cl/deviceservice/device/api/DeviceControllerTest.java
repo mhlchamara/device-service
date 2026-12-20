@@ -7,8 +7,16 @@ import org.cl.deviceservice.device.exception.DeviceInUseException;
 import org.cl.deviceservice.device.exception.DeviceNotFoundException;
 import org.cl.deviceservice.device.exception.InvalidDeviceException;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.data.autoconfigure.web.DataWebAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -17,11 +25,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -33,9 +44,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(DeviceController.class)
+@ImportAutoConfiguration(DataWebAutoConfiguration.class)
 class DeviceControllerTest {
 
 	private static final UUID ID = UUID.fromString("3f1c2b8e-6a4d-4c1e-9f0a-1b2c3d4e5f60");
+	private static final int DEFAULT_PAGE_SIZE = 20;
+	private static final int MAX_PAGE_SIZE = 100;
 	private static final Instant CREATED_AT = Instant.parse("2026-12-18T10:15:30Z");
 
 	@Autowired
@@ -43,6 +57,66 @@ class DeviceControllerTest {
 
 	@MockitoBean
 	private DeviceService deviceService;
+
+	@Test
+	void listReturnsPageOfDevices() throws Exception {
+		when(deviceService.list(any(Pageable.class))).thenReturn(new PageImpl<>(
+				List.of(persisted("iPhone 17", "Apple", DeviceState.AVAILABLE)), PageRequest.of(0, 20), 1));
+
+		mockMvc.perform(get("/api/v1/devices"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.content[0].id").value(ID.toString()))
+				.andExpect(jsonPath("$.content[0].name").value("iPhone 17"))
+				.andExpect(jsonPath("$.page").value(0))
+				.andExpect(jsonPath("$.size").value(20))
+				.andExpect(jsonPath("$.totalElements").value(1))
+				.andExpect(jsonPath("$.totalPages").value(1));
+	}
+
+	@Test
+	void listUsesDefaultPageSizeAndNewestFirst() throws Exception {
+		when(deviceService.list(any(Pageable.class))).thenReturn(Page.empty());
+
+		mockMvc.perform(get("/api/v1/devices")).andExpect(status().isOk());
+
+		Pageable pageable = capturePageable();
+		assertThat(pageable.getPageNumber()).isZero();
+		assertThat(pageable.getPageSize()).isEqualTo(DEFAULT_PAGE_SIZE);
+		assertThat(pageable.getSort()).isEqualTo(Sort.by(Sort.Direction.DESC, "creationTime"));
+	}
+
+	@Test
+	void listPassesRequestedPageSizeAndSort() throws Exception {
+		when(deviceService.list(any(Pageable.class))).thenReturn(Page.empty());
+
+		mockMvc.perform(get("/api/v1/devices").param("page", "2").param("size", "5").param("sort", "name,asc"))
+				.andExpect(status().isOk());
+
+		Pageable pageable = capturePageable();
+		assertThat(pageable.getPageNumber()).isEqualTo(2);
+		assertThat(pageable.getPageSize()).isEqualTo(5);
+		assertThat(pageable.getSort()).isEqualTo(Sort.by(Sort.Direction.ASC, "name"));
+	}
+
+	@Test
+	void listCapsPageSize() throws Exception {
+		when(deviceService.list(any(Pageable.class))).thenReturn(Page.empty());
+
+		mockMvc.perform(get("/api/v1/devices").param("size", "1000")).andExpect(status().isOk());
+
+		assertThat(capturePageable().getPageSize()).isEqualTo(MAX_PAGE_SIZE);
+	}
+
+	@Test
+	void listRejectsUnsupportedSortField() throws Exception {
+		mockMvc.perform(get("/api/v1/devices").param("sort", "version,desc"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value(
+						"Cannot sort by 'version'; allowed fields: name, brand, state, creationTime"));
+
+		verifyNoInteractions(deviceService);
+	}
 
 	@Test
 	void getReturns200WithDevice() throws Exception {
@@ -377,6 +451,12 @@ class DeviceControllerTest {
 				""")
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.title").value("Device is in use"));
+	}
+
+	private Pageable capturePageable() {
+		ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+		verify(deviceService).list(captor.capture());
+		return captor.getValue();
 	}
 
 	private ResultActions patchDevice(MediaType contentType, String json) throws Exception {

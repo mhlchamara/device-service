@@ -15,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -201,5 +202,34 @@ class DeviceApiIntegrationTest {
 	void getReturns404ForUnknownDevice() throws Exception {
 		mockMvc.perform(get("/api/v1/devices/{id}", UUID.randomUUID()))
 				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	void listReturnsDevicesPageByPage() throws Exception {
+		repository.saveAll(List.of(
+				new Device("Galaxy S26", "Samsung", DeviceState.AVAILABLE),
+				new Device("Moto G", "Motorola", DeviceState.IN_USE),
+				new Device("Pixel 10", "Google", DeviceState.INACTIVE)));
+
+		mockMvc.perform(get("/api/v1/devices").param("size", "2").param("sort", "name,asc"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(2))
+				.andExpect(jsonPath("$.content[0].name").value("Galaxy S26"))
+				.andExpect(jsonPath("$.content[1].name").value("Moto G"))
+				.andExpect(jsonPath("$.totalElements").value(3))
+				.andExpect(jsonPath("$.totalPages").value(2));
+
+		mockMvc.perform(get("/api/v1/devices").param("size", "2").param("page", "1").param("sort", "name,asc"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content.length()").value(1))
+				.andExpect(jsonPath("$.content[0].name").value("Pixel 10"));
+	}
+
+	@Test
+	void listReturnsEmptyPageWhenThereAreNoDevices() throws Exception {
+		mockMvc.perform(get("/api/v1/devices"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content").isEmpty())
+				.andExpect(jsonPath("$.totalElements").value(0));
 	}
 }

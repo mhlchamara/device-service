@@ -7,6 +7,9 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.cl.deviceservice.common.api.PageResponse;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 
@@ -14,6 +17,28 @@ import java.util.UUID;
 
 @Tag(name = "Devices", description = "Create and manage devices")
 interface DeviceApi {
+
+	@Operation(
+			summary = "Fetch all devices",
+			description = "Returns devices one page at a time. `page` is zero-based; `size` defaults to 20 and is capped "
+					+ "at 100. Results are sorted newest first (`creationTime,desc`) unless `sort` is given, "
+					+ "e.g. `sort=name,asc`. Sortable fields: `name`, `brand`, `state`, `creationTime`.")
+	@ApiResponse(responseCode = "200", description = "A page of devices")
+	@ApiResponse(responseCode = "400", description = "Unsupported sort field",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class),
+					examples = @ExampleObject(value = """
+							{
+							  "type": "about:blank",
+							  "title": "Bad Request",
+							  "status": 400,
+							  "detail": "Cannot sort by 'version'; allowed fields: name, brand, state, creationTime"
+							}
+							""")))
+	@ApiResponse(responseCode = "500", description = "Unexpected error",
+			content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+					schema = @Schema(implementation = ProblemDetail.class)))
+	PageResponse<DeviceResponse> list(@ParameterObject Pageable pageable);
 
 	@Operation(summary = "Fetch a single device")
 	@ApiResponse(responseCode = "200", description = "Device found")
